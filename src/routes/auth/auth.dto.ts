@@ -1,0 +1,40 @@
+import { createZodDto } from 'nestjs-zod'
+import {
+  DisableTwoFactorBodySchema,
+  ForgotPasswordBodySchema,
+  GetAuthorizationUrlResSchema,
+  LoginBodySchema,
+  LoginResSchema,
+  LogoutBodySchema,
+  RefreshTokenBodySchema,
+  RefreshTokenResSchema,
+  RegisterBodySchema,
+  RegisterResSchema,
+  SendOTPBodySchema,
+  TwoFactorSetupResSchema
+} from 'src/routes/auth/auth.model'
+import { BaseResponseSchema } from 'src/shared/models/response.model'
+
+export class RegisterBodyDTO extends createZodDto(RegisterBodySchema) {}
+
+export class RegisterResDTO extends createZodDto(BaseResponseSchema(RegisterResSchema)) {}
+
+export class SendOTPBodyDTO extends createZodDto(SendOTPBodySchema) {}
+
+export class LoginBodyDTO extends createZodDto(LoginBodySchema) {}
+
+export class LoginResDTO extends createZodDto(BaseResponseSchema(LoginResSchema)) {}
+
+export class RefreshTokenBodyDTO extends createZodDto(RefreshTokenBodySchema) {}
+
+export class RefreshTokenResDTO extends createZodDto(BaseResponseSchema(RefreshTokenResSchema)) {}
+
+export class LogoutBodyDTO extends createZodDto(LogoutBodySchema) {}
+
+export class GetAuthorizationUrlResDTO extends createZodDto(BaseResponseSchema(GetAuthorizationUrlResSchema)) {}
+
+export class ForgotPasswordBodyDTO extends createZodDto(ForgotPasswordBodySchema) {}
+
+export class TwoFactorSetupResDTO extends createZodDto(BaseResponseSchema(TwoFactorSetupResSchema)) {}
+
+export class DisableTwoFactorBodyDTO extends createZodDto(DisableTwoFactorBodySchema) {}

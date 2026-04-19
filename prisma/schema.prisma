@@ -1,0 +1,777 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String  @id @default(uuid())
+  email       String
+  name        String  @db.VarChar(500)
+  password    String  @db.VarChar(500)
+  phoneNumber String  @db.VarChar(50)
+  avatar      String? @db.VarChar(1000)
+
+  // Này có thể dùng để thực hiện chức năng quên mật khẩu, đăng nhập 2 bước
+  totpSecret         String?        @db.VarChar(1000)
+  status             UserStatus     @default(ACTIVE)
+  roleId             String
+  role               Role           @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  devices            Device[] // Liên kết 1-n với Device
+  refreshTokens      RefreshToken[]
+  carts              CartItem[]
+  orders             Order[]
+  reviews            Review[]
+  createdPermissions Permission[]   @relation("PermissionCreatedBy")
+  updatedPermissions Permission[]   @relation("PermissionUpdatedBy")
+  deletedPermissions Permission[]   @relation("PermissionDeletedBy")
+  createdRoles       Role[]         @relation("RoleCreatedBy")
+  updatedRoles       Role[]         @relation("RoleUpdatedBy")
+  deletedRoles       Role[]         @relation("RoleDeletedBy")
+  createdProducts    Product[]      @relation("ProductCreatedBy")
+  updatedProducts    Product[]      @relation("ProductUpdatedBy")
+  deletedProducts    Product[]      @relation("ProductDeletedBy")
+  createdCategories  Category[]     @relation("CategoryCreatedBy")
+  updatedCategories  Category[]     @relation("CategoryUpdatedBy")
+  deletedCategories  Category[]     @relation("CategoryDeletedBy")
+  createdSKUS        SKU[]          @relation("SKUCreatedBy")
+  updatedSKUS        SKU[]          @relation("SKUUpdatedBy")
+  deletedSKUS        SKU[]          @relation("SKUDeletedBy")
+  createdBrands      Brand[]        @relation("BrandCreatedBy")
+  updatedBrands      Brand[]        @relation("BrandUpdatedBy")
+  deletedBrands      Brand[]        @relation("BrandDeletedBy")
+
+  createdOrders Order[] @relation("OrderCreatedBy")
+  updatedOrders Order[] @relation("OrderUpdatedBy")
+  deletedOrders Order[] @relation("OrderDeletedBy")
+  soldOrders    Order[] @relation("Shop")
+
+  UserAddress                 UserAddress[]
+
+  createdDiscounts            Discount[]            @relation("DiscountCreatedBy")
+  deletedDiscounts            Discount[]            @relation("DiscountDeletedBy")
+  shopDiscounts               Discount[]            @relation("ShopDiscounts")
+  updatedDiscounts            Discount[]            @relation("DiscountUpdatedBy")
+
+  sellerRequests              SellerRequest[]       @relation("UserSellerRequests")
+  approvedSellerRequests      SellerRequest[]       @relation("ApprovedSellerRequests")
+  rejectedSellerRequests      SellerRequest[]       @relation("RejectedSellerRequests")
+
+  sentMessages     Message[]   @relation("FromUser")
+  receivedMessages Message[]   @relation("ToUser")
+  webSockets       Websocket[]
+
+  // 1 user có thể tạo ra nhiều user khác
+  // 1 user chỉ có thể được tạo ra bởi 1 user khác
+  // Tự quan hệ 1-n
+  createdById  String?
+  createdBy    User?   @relation("CreatorUsers", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  createdUsers User[]  @relation("CreatorUsers")
+
+  updatedById  String?
+  updatedBy    User?   @relation("UpdatorUsers", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedUsers User[]  @relation("UpdatorUsers")
+  deletedById  String?
+  deletedBy    User?   @relation("DeletorUsers", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedUsers User[]  @relation("DeletorUsers")
+
+  recurlyAccountId String? @db.VarChar(255)
+
+  deletedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  UserActivityLog UserActivityLog[]
+
+  @@index([deletedAt])
+}
+
+model VerificationCode {
+  id    String               @id @default(uuid())
+  email String               @db.VarChar(500)
+  code  String               @db.VarChar(50)
+  type  VerificationCodeType
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([email, type])
+  @@index([expiresAt])
+}
+
+model Device {
+  id            String         @id @default(uuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userAgent     String
+  ip            String
+  lastActive    DateTime       @updatedAt // Thay updatedAt bằng lastActive cho ý nghĩa rõ hơn
+  createdAt     DateTime       @default(now())
+  isActive      Boolean        @default(true) // Trạng thái thiết bị (đang login hay đã logout)
+  refreshTokens RefreshToken[] // Liên kết 1-n với RefreshToken
+}
+
+model RefreshToken {
+  token     String   @unique @db.VarChar(1000)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deviceId  String // Foreign key tới Device
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model Permission {
+  id          String     @id @default(uuid())
+  name        String     @db.VarChar(500)
+  description String     @default("")
+  path        String     @db.VarChar(1000)
+  method      HTTPMethod
+  module      String     @default("") @db.VarChar(500)
+  roles       Role[]
+
+  createdById String?
+  createdBy   User?   @relation("PermissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("PermissionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("PermissionDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([deletedAt])
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @db.VarChar(500)
+  description String       @default("")
+  isActive    Boolean      @default(true)
+  permissions Permission[]
+  users       User[]
+
+  createdById String?
+  createdBy   User?   @relation("RoleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("RoleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("RoleDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([deletedAt])
+}
+
+model Product {
+  id           String    @id @default(uuid())
+  publishedAt  DateTime?
+  name         String
+  description  String    @default("")
+  specifications Json?
+  basePrice    Float
+  virtualPrice Float
+  brandId      String
+  brand        Brand     @relation(fields: [brandId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  images       String[]
+  categoryId   String? // Changed from Int? to String?
+  category     Category? @relation(fields: [categoryId], references: [id])
+
+  /// [Variants]
+  variants            Json
+  skus                SKU[]
+  reviews             Review[]
+  orders             Order[]              @relation("OrderToProduct")
+  productSKUSnapshots ProductSKUSnapshot[]
+
+  createdById String
+  createdBy   User    @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("ProductDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  UserActivityLog UserActivityLog[]
+
+  discountId          String? 
+  Discount            Discount?            @relation(fields: [discountId], references: [id])
+
+  @@index([deletedAt])
+}
+
+model Category {
+  id                 String     @id @default(uuid())
+  products           Product[]
+  originalName       String?     @db.VarChar(500)
+  name               String     @db.VarChar(500)
+  logo               String?    @db.VarChar(1000)
+  parentCategoryId   String? // Changed from Int? to String?
+  parentCategory     Category?  @relation("ParentCategoryCategories", fields: [parentCategoryId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  childrenCategories Category[] @relation("ParentCategoryCategories")
+
+  // Category relationships for recommendation system
+  sourceCategoryRelations CategoryRelation[] @relation("SourceCategoryRelations")
+  targetCategoryRelations CategoryRelation[] @relation("TargetCategoryRelations")
+
+  createdById String?
+  createdBy   User?   @relation("CategoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("CategoryDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  discountId           String?
+  Discount             Discount?             @relation(fields: [discountId], references: [id])
+
+  @@index([deletedAt])
+}
+
+model SKU {
+  id                  String               @id @default(uuid())
+  value               String
+  price               Float
+  stock               Int
+  image               String
+  productId           String
+  product             Product              @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  cartItems           CartItem[]
+  productSKUSnapshots ProductSKUSnapshot[]
+
+  createdById String
+  createdBy   User    @relation("SKUCreatedBy", fields: [createdById], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("SKUUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("SKUDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  UserActivityLog UserActivityLog[]
+
+  @@index([deletedAt])
+  @@index([productId])
+}
+
+model Brand {
+  id       String    @id @default(uuid())
+  logo     String    @db.VarChar(1000)
+  products Product[]
+  name     String    @db.VarChar(500)
+
+  createdById String?
+  createdBy   User?   @relation("BrandCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedById String?
+  updatedBy   User?   @relation("BrandUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  deletedById String?
+  deletedBy   User?   @relation("BrandDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  discount          Discount?          @relation(fields: [discountId], references: [id])
+  discountId        String?
+
+  @@index([deletedAt])
+}
+
+model CartItem {
+  id       String @id @default(uuid())
+  quantity Int
+  skuId    String
+  sku      SKU    @relation(fields: [skuId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, skuId])
+  @@index([userId])
+}
+
+model ProductSKUSnapshot {
+  id          String  @id @default(uuid())
+  productName String  @db.VarChar(500)
+  skuPrice    Float
+  image       String
+  skuValue    String  @db.VarChar(500)
+  skuId       String?
+  sku         SKU?    @relation(fields: [skuId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  orderId     String?
+  order       Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  quantity            Int
+  productId           String?
+  product             Product? @relation(fields: [productId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+}
+
+model DiscountSnapshot {
+  id                String            @id @default(uuid())
+  name              String            @db.VarChar(500)
+  description       String?
+  value             Int
+  code              String            @db.VarChar(100)
+  maxDiscountValue  Int?
+  discountAmount    Int
+  minOrderValue     Int
+  targetInfo        Json?
+  discountId        String?
+  orderId           String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  discountApplyType DiscountApplyType
+  discountType      DiscountType
+  displayType       DisplayType
+  isPlatform        Boolean
+  voucherType       VoucherType
+  discount          Discount?         @relation(fields: [discountId], references: [id], onUpdate: NoAction)
+  order             Order?            @relation(fields: [orderId], references: [id], onUpdate: NoAction)
+
+  @@index([orderId])
+  @@index([discountId])
+}
+
+model Discount {
+  id                String             @id @default(uuid())
+  name              String             @db.VarChar(500)
+  description       String?            @default("")
+  value             Int
+  code              String             @unique @db.VarChar(100)
+  startDate         DateTime
+  endDate           DateTime
+  usesCount         Int                @default(0)
+  usersUsed         String[]
+  maxUsesPerUser    Int                @default(0)
+  minOrderValue     Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  createdById       String?
+  deletedAt         DateTime?
+  deletedById       String?
+  updatedById       String?
+  maxUses           Int                @default(0)
+  shopId            String?
+  maxDiscountValue  Int?
+  displayType       DisplayType        @default(PUBLIC)
+  voucherType       VoucherType        @default(SHOP)
+  isPlatform        Boolean            @default(false)
+  discountApplyType DiscountApplyType  @default(ALL)
+  discountStatus    DiscountStatus     @default(DRAFT)
+  discountType      DiscountType       @default(FIX_AMOUNT)
+  brands            Brand[]
+  categories        Category[]
+  createdBy         User?              @relation("DiscountCreatedBy", fields: [createdById], references: [id], onUpdate: NoAction)
+  deletedBy         User?              @relation("DiscountDeletedBy", fields: [deletedById], references: [id], onUpdate: NoAction)
+  shop              User?              @relation("ShopDiscounts", fields: [shopId], references: [id], onUpdate: NoAction)
+  updatedBy         User?              @relation("DiscountUpdatedBy", fields: [updatedById], references: [id], onUpdate: NoAction)
+  discountSnapshots DiscountSnapshot[]
+  products          Product[]
+
+  @@index([deletedAt])
+  @@index([discountStatus, deletedAt])
+  @@index([startDate, endDate])
+  @@index([code])
+  @@index([shopId])
+  @@index([createdById])
+}
+
+model Order {
+  id          String               @id @default(uuid())
+  userId      String
+  UserActivityLog UserActivityLog[]
+  status      OrderStatus
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  deletedById String?
+  /// [Receiver]
+  receiver    Json
+  shopId      String?
+  paymentId   Int
+  discounts   DiscountSnapshot[]
+  createdBy   User?                @relation("OrderCreatedBy", fields: [createdById], references: [id], onUpdate: NoAction)
+  deletedBy   User?                @relation("OrderDeletedBy", fields: [deletedById], references: [id], onUpdate: NoAction)
+  payment     Payment              @relation(fields: [paymentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  shop        User?                @relation("Shop", fields: [shopId], references: [id], onUpdate: NoAction)
+  updatedBy   User?                @relation("OrderUpdatedBy", fields: [updatedById], references: [id], onUpdate: NoAction)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  items       ProductSKUSnapshot[]
+  reviews     Review[]
+  products    Product[]            @relation("OrderToProduct")
+  shipping    OrderShipping?
+
+  @@index([deletedAt])
+  @@index([status, deletedAt])
+  @@index([userId])
+  @@index([shopId])
+  @@index([createdAt])
+  @@index([userId, status])
+  @@index([userId, status, createdAt, deletedAt], map: "idx_order_user_status_date")
+}
+
+model Payment {
+  id                 Int           @id @default(autoincrement())
+  status             PaymentStatus
+  // Transaction details
+  gateway            String?       @db.VarChar(100)
+  transactionDate    DateTime?
+  accountNumber      String?       @db.VarChar(100)
+  subAccount         String?       @db.VarChar(250)
+  amountIn           Int           @default(0)
+  amountOut          Int           @default(0)
+  accumulated        Int           @default(0)
+  code               String?       @db.VarChar(250)
+  transactionContent String?
+  referenceNumber    String?       @db.VarChar(255)
+  body               String?
+  
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  orders             Order[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([referenceNumber])
+}
+
+enum OrderShippingStatus {
+  DRAFT
+  ENQUEUED
+  CREATED
+  FAILED
+  CANCELLED
+}
+
+model OrderShipping {
+  id                   String               @id @default(uuid())
+  orderId              String               @unique
+  orderCode            String?              @unique
+  serviceId            Int?
+  serviceTypeId        Int?
+  configFeeId          String?
+  extraCostId          String?
+  weight               Int?
+  length               Int?
+  width                Int?
+  height               Int?
+  shippingFee          Int?
+  codAmount            Int?
+  expectedDeliveryTime DateTime?
+  trackingUrl          String?
+  status               OrderShippingStatus?
+  attempts             Int                  @default(0)
+  lastError            String?
+  // from
+  fromAddress          String?
+  fromName             String?
+  fromPhone            String?
+  fromProvinceName     String?
+  fromDistrictName     String?
+  fromWardName         String?
+  fromDistrictId       Int?
+  fromWardCode         String?
+  // to
+  toAddress            String?
+  toName               String?
+  toPhone              String?
+  toDistrictId         Int?
+  toWardCode           String?
+  note                 String?
+  requiredNote         String?
+  pickShift            Json?
+  createdAt            DateTime             @default(now())
+  lastUpdatedAt        DateTime             @updatedAt
+  order                Order                @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status])
+}
+
+
+
+model Address {
+  id          String  @id @default(uuid())
+  name        String  @db.VarChar(500)
+  recipient   String? @db.VarChar(500)
+  phoneNumber String? @db.VarChar(50)
+  province    String  @db.VarChar(200)
+  district    String  @db.VarChar(200)
+  ward        String  @db.VarChar(200)
+
+  // GHN ID fields for API integration
+  provinceId Int? // GHN ProvinceID
+  districtId Int? // GHN DistrictID
+  wardCode   String? @db.VarChar(20) // GHN WardCode
+
+  street      String        @db.VarChar(500)
+  addressType AddressType   @default(HOME)
+  createdById String
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedById String?
+  userAddress UserAddress[]
+}
+
+model UserAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  addressId String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  address   Address  @relation(fields: [addressId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, addressId])
+  @@index([userId])
+  @@index([addressId])
+}
+
+
+model Websocket {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id          String        @id @default(uuid())
+  content     String
+  rating      Int
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  productId   String
+  product     Product       @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  medias      ReviewMedia[]
+  updateCount Int           @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orderId, productId])
+  @@index([userId])
+  @@index([productId])
+}
+
+model ReviewMedia {
+  id       String    @id @default(uuid())
+  url      String    @db.VarChar(1000)
+  type     MediaType
+  reviewId String
+  review   Review    @relation(fields: [reviewId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+}
+
+
+
+model Message {
+  id         String @id @default(uuid())
+  fromUserId String
+  fromUser   User   @relation("FromUser", fields: [fromUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  toUserId   String
+  toUser     User   @relation("ToUser", fields: [toUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  content    String
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PENDING_PACKAGING
+  PICKUPED
+  PENDING_DELIVERY
+  DELIVERED
+  RETURNED
+  CANCELLED
+}
+
+enum VerificationCodeType {
+  REGISTER
+  FORGOT_PASSWORD
+  LOGIN
+  DISABLE_2FA
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum HTTPMethod {
+  GET
+  POST
+  PUT
+  DELETE
+  PATCH
+  OPTIONS
+  HEAD
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+model UserActivityLog {
+  id           String       @id @default(uuid())
+  userId       String
+  activityType ActivityType
+  productId    String?
+  skuId        String?
+  orderId      String?
+  createdAt    DateTime     @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku     SKU?     @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  order   Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([productId])
+  @@index([skuId])
+  @@index([activityType, createdAt])
+}
+
+enum ActivityType {
+  VIEW_PRODUCT
+  ADD_TO_CART
+  REMOVE_FROM_CART
+  CREATE_ORDER
+}
+
+enum VoucherType {
+  SHOP
+  PRODUCT
+  PLATFORM
+  CATEGORY
+  BRAND
+}
+
+enum DisplayType {
+  PUBLIC
+  PRIVATE
+}
+
+enum DiscountType {
+  FIX_AMOUNT
+  PERCENTAGE
+}
+
+enum DiscountStatus {
+  DRAFT
+  INACTIVE
+  ACTIVE
+  EXPIRED
+}
+
+enum DiscountApplyType {
+  ALL
+  SPECIFIC
+}
+
+enum AddressType {
+  HOME
+  OFFICE
+  OTHER
+}
+
+model CategoryRelation {
+  id               String   @id @default(uuid())
+  
+  sourceCategoryId String
+  sourceCategory   Category @relation("SourceCategoryRelations", fields: [sourceCategoryId], references: [id], onDelete: Cascade)
+  
+  targetCategoryId String
+  targetCategory   Category @relation("TargetCategoryRelations", fields: [targetCategoryId], references: [id], onDelete: Cascade)
+
+  // --- KẾT QUẢ MINING ---
+  relationType     String   @default("RELATED") // Có thể suy ra từ mức độ Lift (VD: Lift > 10 là COMPATIBLE)
+  
+  lift             Float    // [QUAN TRỌNG NHẤT] Dùng để sắp xếp độ ưu tiên (thay thế weight)
+  confidence       Float    // Dùng để lọc độ tin cậy (VD: chỉ lấy > 30%)
+  support          Float    // Dùng để thống kê độ phổ biến
+
+  updatedAt        DateTime @updatedAt // Thời điểm chạy Job Mining gần nhất
+
+  @@unique([sourceCategoryId, targetCategoryId]) // Mỗi cặp chỉ có 1 dòng kết quả
+  @@index([sourceCategoryId])
+  @@index([lift(sort: Desc)]) // Index giảm dần theo Lift để query "Top Related" siêu nhanh
+}
+
+enum RelationType {
+  COMPATIBLE
+  ACCESSORY
+  CONSUMABLE
+  SUBSTITUTE
+}
+
+model SellerRequest {
+  id              String              @id @default(uuid())
+  userId          String
+  user            User                @relation("UserSellerRequests", fields: [userId], references: [id], onDelete: Cascade)
+  
+  shopName        String              @db.VarChar(500)
+  shopDescription String?             @db.Text
+  businessLicense String?             @db.VarChar(1000) // Giấy phép kinh doanh
+  taxCode         String?             @db.VarChar(100)   // Mã số thuế
+  
+  status          SellerRequestStatus @default(PENDING)
+  rejectionReason String?             @db.Text
+  
+  approvedById    String?
+  approvedBy      User?               @relation("ApprovedSellerRequests", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime?
+  
+  rejectedById    String?
+  rejectedBy      User?               @relation("RejectedSellerRequests", fields: [rejectedById], references: [id], onDelete: SetNull)
+  rejectedAt      DateTime?
+  
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}
+
+enum SellerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}

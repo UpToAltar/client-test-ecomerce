@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log
+Dockerfile
+.dockerignore
+.git
+.gitignore
+.env
+*.env
+dist # Tùy chọn, nếu bạn không muốn build lại trong Docker
+build
+coverage
+test
+src/**/*.spec.ts
+src/**/*.e2e-spec.ts

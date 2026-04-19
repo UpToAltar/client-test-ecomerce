@@ -1,0 +1,14 @@
+**/.DS_Store
+.DS_Store
+**/node_modules
+**/dist
+**/.cursor
+**/.cursorignore
+*.env
+*.env.docker
+**/draft
+# Logs
+**/logs
+/upload
+**/.serena
+**/logs
